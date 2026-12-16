@@ -63,7 +63,7 @@ class BPE:
 def main():
     corpus = ("the quick brown fox jumps over the lazy dog " * 40 +
               "the quick fox quick brown quick lazy dog quick " * 20)
-    #pe = BPE(num_merges=40)
+    bpe = BPE(num_merges=40)
     bpe.train(corpus)
     for w in ["the","quick","brown","fox","jumps","over","lazy","dog"]:
         ids = bpe.encode(w)
