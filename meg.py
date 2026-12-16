@@ -215,7 +215,8 @@ def gelu(t):
     def bw():
         if t.grad is None: t.grad = np.zeros_like(t.data)
         from math import erf, pi, sqrt, exp
+        e = np.vectorize(erf)
         x = t.data
-        g = 0.5*(1+erf(x/sqrt(2))) + x*exp(-x*x/2)/sqrt(2*pi)
+        g = 0.5*(1+e(x/sqrt(2))) + x*np.exp(-x*x/2)/sqrt(2*pi)
         t.grad += out.grad * g
     out._backward = bw; return out
