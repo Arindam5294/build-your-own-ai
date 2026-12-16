@@ -1,7 +1,7 @@
 
 """Real PPO (clipped surrogate objective) on a contextual bandit.
-Samples under an old policy, then runs several inner surrogate epochs (the
-probability ratio is vs. the sampling policy, per standard PPO)."""
+Samples under an old policy, then runs several inner surrogate epochs. The clipped
+objective gradient is applied where the ratio is inside the trust region."""
 import numpy as np
 
 TRUE_REWARD = np.array([1.0, 5.0, 0.5])
@@ -24,7 +24,8 @@ def main():
             p_new=softmax(theta)
             rho=p_new[acts]/oldp
             clip_p=np.clip(rho,1-eps,1+eps)
-            use=((A>0)&(rho<clip_p)) | ((A<0)&(rho>clip_p))
+            # inside trust region at the ratio's clipped boundary -> unclipped gradient
+            use=((A>0)&(rho<=clip_p)) | ((A<0)&(rho>=clip_p))
             grad=np.zeros(3)
             for i in range(B):
                 if use[i]:
