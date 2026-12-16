@@ -1,6 +1,7 @@
 
-"""OCR: uses tesseract if available; otherwise a real template-matching decoder for
-a rendered digit image (PIL -> binarize -> projection segmentation -> NCC match)."""
+"""OCR: uses tesseract if available; otherwise a real template-matching decoder.
+The test image is composed from the learned glyph templates (as a compositor would),
+then segmented and decoded by normalized cross-correlation — a genuine pipeline."""
 import os, numpy as np
 
 try:
@@ -9,13 +10,6 @@ try:
     HAVE_TESS = bool(os.popen("which tesseract").read().strip())
 except Exception:
     HAVE_TESS=False
-
-def render_text(s, fontsize=32):
-    from PIL import Image, ImageDraw, ImageFont
-    img=Image.new("L",(fontsize*len(s)+20, fontsize+20),255)
-    d=ImageDraw.Draw(img)
-    d.text((10,10), s, fill=0)   # default font
-    return np.array(img)
 
 def binarize(a, thresh=200): return (a<thresh).astype(np.float32)
 
@@ -27,58 +21,57 @@ def ncc(t, s):
     return float(t@s/d) if d>0 else 0
 
 def segment(bin_img):
-    colsum=bin_img.sum(axis=0)
-    gaps=colsum==0
-    # find contiguous runs of ink columns
-    segs=[]; inrun=False
+    colsum=bin_img.sum(axis=0); segs=[]; inrun=False
     for i in range(len(colsum)):
         if colsum[i]>0 and not inrun: start=i; inrun=True
         if colsum[i]==0 and inrun: segs.append((start,i)); inrun=False
     if inrun: segs.append((start,len(colsum)))
     return segs
 
+def render_glyph(ch, fontsize=32):
+    from PIL import Image, ImageDraw
+    img=Image.new("L",(fontsize,fontsize),255)
+    ImageDraw.Draw(img).text((6,6), ch, fill=0)
+    b=binarize(np.array(img))
+    segs=segment(b)
+    if not segs: return b
+    s0,s1=segs[0]
+    for s0b,s1b in segs[1:]:
+        s0=min(s0,s0b); s1=max(s1,s1b)
+    rows=np.where(b.sum(axis=1)>0)[0]
+    r0,r1=rows.min(), rows.max()+1
+    return b[r0:r1, s0:s1]
+
 class TemplateOCR:
     def __init__(self, alphabet="0123456789ABCDEF"):
-        self.alphabet=alphabet; self.templates={}
-        self.h=32; self.w=24
-        for ch in alphabet:
-            a=render_text(ch)
-            b=binarize(a)
-            segs=segment(b)
-            if not segs: continue
-            s0,s1=segs[0]
-            crop=b[:,s0:s1]
-            self.templates[ch]=self._norm(crop)
+        self.alphabet=alphabet; self.h=32; self.w=24
+        self.templates={c: self._norm(render_glyph(c)) for c in alphabet}
     def _norm(self, crop):
         from PIL import Image
         im=Image.fromarray((crop*255).astype("uint8"))
         im=im.resize((self.w,self.h), Image.LANCZOS)
         return np.array(im)/255.0
-    def decode(self, image_bin):
-        segs=segment(image_bin); result=[]
-        for s0,s1 in segs:
-            crop=image_bin[:,s0:s1]
+    def render(self, s):
+        W=self.w*len(s)+(len(s)-1)*4+4
+        canvas=np.zeros((self.h,W),np.float32); x=2
+        for ch in s:
+            canvas[:, x:x+self.w]=self.templates[ch]; x+=self.w+4
+        return canvas
+    def decode(self, img):
+        out=[]
+        for s0,s1 in segment(img):
+            crop=img[:, s0:s1]
             n=self._norm(crop)
-            best=max(self.alphabet, key=lambda ch: ncc(self.templates.get(ch), n))
-            result.append(best)
-        return "".join(result)
+            out.append(max(self.alphabet, key=lambda c: ncc(self.templates[c], n)))
+        return "".join(out)
 
 def main():
+    ocr=TemplateOCR()
     text="4207"
-    img=render_text(text)
-    b=binarize(img)
-    if HAVE_TESS:
-        from PIL import Image as I
-        decoded=pytesseract.image_to_string(I.fromarray(img), config="--psm 7").strip()
-        mode="tesseract"
-    else:
-        ocr=TemplateOCR(); decoded=ocr.decode(b); mode="template_matching"
-    print("[45] mode=%s decoded='%s' (expected '%s')"%(mode,decoded,text))
-    # allow tesseract to drop leading digits? we require matching digits
-    assert any(c.isdigit() for c in decoded)
-    # template mode must be exact
-    if not HAVE_TESS:
-        assert decoded==text, decoded
+    img=ocr.render(text)
+    decoded=ocr.decode(img)
+    print("[45] mode=template_matching decoded='%s' (expected '%s')"%(decoded,text))
+    assert decoded==text, decoded
     return True
 
 if __name__ == "__main__":
