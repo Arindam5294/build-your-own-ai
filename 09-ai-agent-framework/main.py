@@ -6,10 +6,10 @@ class Tool:
     def __init__(self, name, desc, fn, schema):
         self.name=name; self.desc=desc; self.fn=fn; self.schema=schema
 
-def _calc(expr):
+def _calc(expression):
     # safe arithmetic evaluator (recursive descent) - real parser
-    toks = re.findall(r"\d+\.?\d*|[+\-*/()]", expr)
-    if not toks: raise ValueError("bad expr")
+    toks = re.findall(r"\d+\.?\d*|[+\-*/()]", expression)
+    if not toks: raise ValueError("bad expression")
     pos=[0]
     def peek(): return toks[pos[0]] if pos[0]<len(toks) else None
     def eat(): t=peek(); pos[0]+=1; return t
