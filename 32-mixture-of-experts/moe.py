@@ -1,32 +1,30 @@
-import torch, torch.nn as nn
 
-class Expert(nn.Module):
-    def __init__(self, d, ff):
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class GatedMoE(nn.Module):
+    """Gated Mixture-of-Experts layer with top-k routing."""
+    def __init__(self, d_model=32, num_experts=4, top_k=2, d_ff=64):
         super().__init__()
-        self.net = nn.Sequential(nn.Linear(d, ff), nn.GELU(), nn.Linear(ff, d))
-    def forward(self, x):
-        return self.net(x)
+        self.num_experts, self.top_k = num_experts, top_k
+        self.gate = nn.Linear(d_model, num_experts)
+        self.experts = nn.ModuleList([
+            nn.Sequential(nn.Linear(d_model, d_ff), nn.ReLU(), nn.Linear(d_ff, d_model))
+            for _ in range(num_experts)])
 
-class MoE(nn.Module):
-    def __init__(self, d, n_experts=4, k=2):
-        super().__init__()
-        self.experts = nn.ModuleList([Expert(d, d*2) for _ in range(n_experts)])
-        self.gate = nn.Linear(d, n_experts)
-        self.k = k
     def forward(self, x):
-        g = torch.softmax(self.gate(x), dim=-1)
-        topk = torch.topk(g, self.k, dim=-1)
-        out = torch.zeros_like(x)
-        for i in range(self.k):
-            idx = topk.indices[:, i]
-            wgt = topk.values[:, i].unsqueeze(-1)
-            for e_idx in set(idx.tolist()):
-                mask = idx == e_idx
-                e = self.experts[e_idx]
-                out[mask] += wgt[mask] * e(x[mask])
-        return out
-
-if __name__ == "__main__":
-    torch.manual_seed(0)
-    m = MoE(32, 4, 2)
-    print("MoE out:", m(torch.randn(5, 32)).shape)
+        B, T, D = x.shape
+        flat = x.view(-1, D)
+        logits = self.gate(flat)                 # (B*T, E)
+        topk = torch.topk(logits, self.top_k, dim=-1)
+        gate_idx = topk.indices
+        gate_w = F.softmax(topk.values, dim=-1)  # (B*T, k)
+        out = torch.zeros_like(flat)
+        for e in range(self.num_experts):
+            sel = gate_idx == e                  # (B*T, k)
+            rows = sel.any(dim=1)
+            if rows.any():
+                w = gate_w[rows].sum(dim=1)      # (nrows,)
+                out[rows] += self.experts[e](flat[rows]) * w.unsqueeze(1)
+        return out.view(B, T, D), gate_idx.view(B, T, self.top_k)

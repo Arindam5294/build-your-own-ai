@@ -1,29 +1,29 @@
-import json, time, numpy as np
 
-class Memory:
-    def __init__(self):
-        self.episodic = []   # (timestamp, summary, emb)
-        self.semantic = {}   # facts
-    def remember(self, summary, emb=None):
-        self.episodic.append((time.time(), summary, emb))
-    def record_fact(self, key, value):
-        self.semantic[key] = value
-    def recall_semantic(self, key): return self.semantic.get(key)
-    def recall_recent(self, n=3):
-        return [e[1] for e in self.episodic[-n:]]
-    def recall_similar(self, q_emb, k=2):
-        sims = []
-        for ts, s, e in self.episodic:
-            if e is not None:
-                sims.append((np.dot(q_emb, e), s))
-        sims.sort(reverse=True)
-        return [s for _, s in sims[:k]]
+import numpy as np
 
-if __name__ == "__main__":
-    m = Memory()
-    m.remember("user likes Python", [1, 0, 0])
-    m.remember("building a Web3 agent", [0, 1, 0])
-    m.record_fact("preferred_lang", "python")
-    print("recent:", m.recall_recent())
-    print("fact:", m.recall_semantic("preferred_lang"))
-    print("similar:", m.recall_similar([0.9, 0.1, 0]))
+class SemanticMemory:
+    """Vector-backed episodic memory with cosine-similarity retrieval."""
+    def __init__(self, dim=64):
+        self.dim = dim
+        self.vectors = np.zeros((0, dim), dtype=np.float32)
+        self.items = []
+
+    def store(self, text, vector):
+        v = np.asarray(vector, dtype=np.float32).reshape(1, -1)
+        assert v.shape[1] == self.dim
+        self.vectors = np.vstack([self.vectors, v])
+        self.items.append(text)
+        return len(self.items) - 1
+
+    def query(self, vector, k=3):
+        if not self.items:
+            return []
+        q = np.asarray(vector, dtype=np.float32).reshape(1, -1)
+        norms = np.linalg.norm(self.vectors, axis=1, keepdims=True) + 1e-12
+        sims = (self.vectors @ q.T).ravel() / (norms.ravel() * (np.linalg.norm(q) + 1e-12))
+        k = min(k, len(self.items))
+        idx = np.argsort(-sims)[:k]
+        return [{"text": self.items[i], "score": float(sims[i])} for i in idx]
+
+    def __len__(self):
+        return len(self.items)
