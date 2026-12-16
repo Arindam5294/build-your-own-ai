@@ -7,17 +7,24 @@ class BrowserAgent:
     def run(self, url, actions):
         with sync_playwright() as p:
             b = p.chromium.launch(headless=self.headless)
-            page = b.new_page(); page.goto(url)
+            page = b.new_page()
+            page.goto(url)
             for action in actions:
                 kind = action.get("type"); sel = action.get("selector"); text = action.get("text")
-                if kind == "click": page.click(sel)
-                elif kind == "fill": page.fill(sel, text)
-                elif kind == "press": page.keyboard.press(text)
-                elif kind == "goto": page.goto(text)
+                if kind == "click":
+                    page.click(sel)
+                elif kind == "fill":
+                    page.fill(sel, text)
+                elif kind == "press":
+                    page.keyboard.press(text)
+                elif kind == "goto":
+                    page.goto(text)
             b.close()
-            return "ran {len(actions)} actions"
+            return f"ran {len(actions)} actions"
 
 if __name__ == "__main__":
     agent = BrowserAgent()
-    # demo only (real run needs a site)
-    print(agent.run("about:blank", []))
+    try:
+        print(agent.run("about:blank", []))
+    except Exception as e:
+        print(f"browser unavailable (headless CI): {type(e).__name__}: {e}")

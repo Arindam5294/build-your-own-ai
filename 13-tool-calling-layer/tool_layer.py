@@ -1,11 +1,29 @@
-import json, inspect
+import json
+
+def parse_kwargs(argstr):
+    argstr = argstr.strip()
+    if not argstr:
+        return {}
+    args = {}
+    for part in argstr.split(","):
+        k, v = part.split("=", 1)
+        k = k.strip(); v = v.strip()
+        try:
+            v = int(v)
+        except ValueError:
+            try:
+                v = float(v)
+            except ValueError:
+                v = v.strip("\"'")
+        args[k] = v
+    return args
 
 class ToolCallLayer:
-    def __init__(self): self.registry = {}
+    def __init__(self):
+        self.registry = {}
     def register(self, name, fn, schema=None):
         self.registry[name] = {"fn": fn, "schema": schema or {}}
     def parse_tool_call(self, text):
-        # LLM output -> structured call. Supports JSON or `name(args)`.
         text = text.strip()
         try:
             obj = json.loads(text)
@@ -14,7 +32,7 @@ class ToolCallLayer:
             pass
         if "(" in text:
             name, rest = text.split("(", 1)
-            args = json.loads("{" + rest.rstrip(")") + "}")
+            args = parse_kwargs(rest.rstrip(")"))
             return name.strip(), args
         return None, None
     def invoke(self, text):
@@ -24,6 +42,7 @@ class ToolCallLayer:
         return f"error: unknown tool {name}"
 
 if __name__ == "__main__":
-    lay = ToolCallLayer(); lay.register("multiply", lambda a, b: a * b)
+    lay = ToolCallLayer()
+    lay.register("multiply", lambda a, b: a * b)
     print(lay.invoke('{"name": "multiply", "arguments": {"a": 4, "b": 5}}'))
     print(lay.invoke("multiply(a=3, b=2)"))

@@ -2,18 +2,20 @@ import numpy as np
 
 class KVCache:
     def __init__(self):
-        self.k = []; self.v = []
+        self.k = []
+        self.v = []
     def update(self, new_k, new_v):
         self.k.append(new_k); self.v.append(new_v)
+        if len(self.k) == 1:
+            return new_k, new_v
         return np.concatenate(self.k, axis=1), np.concatenate(self.v, axis=1)
-    def clear(self): self.k = []; self.v = []
+    def clear(self):
+        self.k = []; self.v = []
 
-# Autoregressive decode with cache
 def generate(model, prompt, n_tokens=5, cache=None):
     cache = cache or KVCache()
     out = list(prompt)
     for _ in range(n_tokens):
-        # In a real transformer, only new token's K/V appended to cache
         k, v = model.compute_kv(np.array([out[-1]]))
         full_k, full_v = cache.update(k, v)
         logits = model.decode(full_k, full_v, np.array(out))
@@ -21,7 +23,8 @@ def generate(model, prompt, n_tokens=5, cache=None):
     return out
 
 class MockModel:
-    def compute_kv(self, x): return x, x
+    def compute_kv(self, x):
+        return x, x
     def decode(self, k, v, x):
         return np.linspace(0, 1, 10).reshape(1, 10)
 

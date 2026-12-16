@@ -8,14 +8,27 @@ def ppo_loss(logp_new, logp_old, advantages, clip=0.2):
     return -torch.min(unclipped, clipped).mean()
 
 class PolicyModule(nn.Module):
-    def __init__(self, dim, n_actions): super().__init__(); self.fc = nn.Linear(dim, n_actions)
-    def forward(self, x): return self.fc(x)
+    def __init__(self, dim, n_actions):
+        super().__init__()
+        self.fc = nn.Linear(dim, n_actions)
+    def forward(self, x):
+        return self.fc(x)
+
+class RewardModel(nn.Module):
+    def __init__(self, dim):
+        super().__init__()
+        self.fc = nn.Linear(dim, 1)
+    def forward(self, x):
+        return self.fc(x).squeeze(-1)
 
 class RLHF:
     def __init__(self, policy, reward_model, lr=1e-2):
-        self.policy = policy; self.rm = reward_model; self.opt = torch.optim.Adam(policy.parameters(), lr=lr)
+        self.policy = policy
+        self.rm = reward_model
+        self.opt = torch.optim.Adam(policy.parameters(), lr=lr)
     def step(self, states, actions, old_logp):
-        logits = self.policy(states); logp = torch.log_softmax(logits, -1)
+        logits = self.policy(states)
+        logp = torch.log_softmax(logits, -1)
         logp_a = logp.gather(1, actions.unsqueeze(-1)).squeeze(-1)
         rewards = self.rm(states)
         advantages = rewards - rewards.mean()
@@ -25,8 +38,8 @@ class RLHF:
 
 if __name__ == "__main__":
     torch.manual_seed(0)
-    from reward_model import RewardModel
-    pol = PolicyModule(8, 4); rm = RewardModel(8)
+    pol = PolicyModule(8, 4)
+    rm = RewardModel(8)
     rlhf = RLHF(pol, rm)
     s = torch.randn(6, 8); a = torch.randint(0, 4, (6,)); ol = torch.randn(6).abs() + 0.1
     print("ppo loss:", rlhf.step(s, a, ol))
