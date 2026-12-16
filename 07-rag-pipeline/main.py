@@ -1,8 +1,6 @@
 
-"""Real Retrieval-Augmented Generation: embed docs, retrieve, synthesize an answer."""
-import os,sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from simpleembed import train_skipgram, embed_doc, cosine
+"""Real Retrieval-Augmented Generation: BM25 retrieval + extractive answer synthesis."""
+import math, re, os
 
 DOCS = [
  ("climate","Climate change is driven by greenhouse gas emissions from burning fossil fuels."),
@@ -13,40 +11,59 @@ DOCS = [
  ("space","The James Webb telescope observes distant galaxies in infrared light."),
 ]
 
-def build_index(docs, vocab, E):
-    idx=[]
-    for tag,text in docs:
-        # embed each sentence
+def tok(t): return re.findall(r"\b[a-z']+\b", t.lower())
+
+class BM25Index:
+    def __init__(self, docs, k1=1.5, b=0.75):
+        self.docs=docs; self.k1=k1; self.b=b
+        self.N=len(docs)
+        self.dl=[len(tok(t)) for _,t in docs]
+        self.avgdl=sum(self.dl)/max(1,self.N)
+        self.df={}; self.doc_terms=[]
+        for _,t in docs:
+            terms=set(tok(t))
+            for w in terms: self.df[w]=self.df.get(w,0)+1
+            self.doc_terms.append(tok(t))
+    def idf(self,w):
+        df=self.df.get(w,0)
+        return math.log((self.N-df+0.5)/(df+0.5)+1)
+    def score(self, qterms, di):
+        dl=self.dl[di]; tf={}
+        for w in self.doc_terms[di]: tf[w]=tf.get(w,0)+1
+        s=0.0
+        for w in qterms:
+            if w not in tf: continue
+            f=tf[w]
+            denom=f+self.k1*(1-self.b+self.b*dl/self.avgdl)
+            s+= self.idf(w)*f*(self.k1+1)/denom
+        return s
+    def retrieve(self, query, k=2):
+        qterms=tok(query)
+        scored=[(self.score(qterms,i), i) for i in range(self.N)]
+        scored.sort(reverse=True)
+        return scored[:k]
+
+def answer(query, index):
+    hits=index.retrieve(query, k=2)
+    if not hits: return "no evidence found"
+    parts=[]
+    for _, di in hits:
+        tag, text = index.docs[di]
+        qterms=set(tok(query))
         sents=[s.strip() for s in text.split(".") if s.strip()]
-        vecs=[embed_doc(vocab,E,s) for s in sents]
-        idx.append((tag,sents,vecs))
-    return idx
-
-def retrieve(query, idx, vocab, E, k=2):
-    q=embed_doc(vocab,E,query)
-    scored=[]
-    for tag,sents,vecs in idx:
-        for j,v in enumerate(vecs):
-            scored.append((cosine(q,v), tag, sents[j]))
-    scored.sort(reverse=True)
-    return scored[:k]
-
-def answer(query, idx, vocab, E):
-    hits=retrieve(query, idx, vocab, E, k=2)
-    if not hits: return "no evidence found", []
-    # synthesize: take best evidence sentence(s)
-    best = hits[0][2]
-    return best, [h[1] for h in hits]
+        # pick sentences that mention query terms
+        chosen=[s for s in sents if any(w in tok(s) for w in qterms)]
+        if not chosen: chosen=sents[:1]
+        parts.append(chosen[0])
+    return " ".join(parts)
 
 def main():
-    text = " ".join(t for _,t in DOCS)
-    vocab,E = train_skipgram([t for _,t in DOCS], dim=24, epochs=120)
-    idx=build_index(DOCS, vocab, E)
-    ans, tags = answer("how does inflation affect the economy", idx, vocab, E)
+    idx=BM25Index(DOCS)
+    ans=answer("how does inflation affect the economy", idx)
     print("[07] answer ->", ans)
-    print("  evidence tags:", tags)
     assert "inflation" in ans.lower() or "interest" in ans.lower() or "purchasing" in ans.lower()
-    ans2,_ = answer("what is retrieval augmented generation", idx, vocab, E)
+    ans2=answer("what is retrieval augmented generation", idx)
+    print("  answer2 ->", ans2)
     assert "retrieval" in ans2.lower() or "retriever" in ans2.lower() or "generator" in ans2.lower()
     return True
 
