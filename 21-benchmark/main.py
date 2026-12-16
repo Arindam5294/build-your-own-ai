@@ -7,7 +7,7 @@ TASKS = [
  ("contains_a", "banana"), ("contains_a", "grape"), ("contains_a", "mango"),
  ("is_even", 4), ("is_even", 7), ("is_even", 10), ("is_even", 13),
 ]
-LABELS = [1,0,0,1,0,1, 1,0,1,0]
+LABELS = [1,1,0,1,1,1, 1,0,1,0]
 
 def model(task, x):
     if task=="contains_a": return 1 if "a" in str(x).lower() else 0
