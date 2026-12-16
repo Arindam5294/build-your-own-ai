@@ -4,7 +4,7 @@ import numpy as np, time, heapq
 
 class BatchedServer:
     def __init__(self, max_batch=8, flush_ms=15, seed=0):
-        self.max_batch=max_batch; self.flush=flush_ms/1000.0
+        self.max_batch=max_batch; self.flush_interval=flush_ms/1000.0
         self.rng=np.random.default_rng(seed)
         self.W=self.rng.normal(0,1,8)
         self.queue=[]; self.next_id=0; self.results={}
