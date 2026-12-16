@@ -7,7 +7,7 @@ class Tracer:
         self.spans=[]; self.trace_id=uuid.uuid4().hex
     def start_span(self, name, parent=None):
         span={"trace_id":self.trace_id,"span_id":uuid.uuid4().hex,
-              "parent_id":parent.span_id if parent else None,
+              "parent_id": parent["span_id"] if parent else None,
               "name":name,"start":time.time(),"attrs":{}}
         self.spans.append(span); return span
     def end_span(self, span):

@@ -10,9 +10,9 @@ CORPUS = [
 ]
 
 QUESTION_TMPL = [
- lambda t: "What is the key idea about {t}?",
- lambda t: "Summarize the main point regarding {t}.",
- lambda t: "Give one fact related to {t}.",
+ lambda t: "What is the key idea about {}?".format(t),
+ lambda t: "Summarize the main point regarding {}.".format(t),
+ lambda t: "Give one fact related to {}.".format(t),
 ]
 
 def generate(n=40, seed=0):
