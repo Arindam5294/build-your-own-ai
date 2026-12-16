@@ -220,3 +220,22 @@ def gelu(t):
         g = 0.5*(1+e(x/sqrt(2))) + x*np.exp(-x*x/2)/sqrt(2*pi)
         t.grad += out.grad * g
     out._backward = bw; return out
+
+def log(t):
+    out = Tensor(np.log(t.data), (t,), "log")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        t.grad += out.grad / t.data
+    out._backward = bw; return out
+
+def log_softmax(t, axis=-1):
+    z = t.data - t.data.max(axis=axis, keepdims=True)
+    lse = np.log(np.exp(z).sum(axis=axis, keepdims=True))
+    d = z - lse
+    out = Tensor(d, (t,), "lse")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        g = out.grad
+        p = np.exp(d)
+        t.grad += g - p * g.sum(axis=axis, keepdims=True)
+    out._backward = bw; return out
