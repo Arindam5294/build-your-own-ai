@@ -1,0 +1,181 @@
+
+"""meg.py - a self-contained reverse-mode autodiff engine over numpy.
+Real, tiny, testable. Powers several projects (transformer, GPT-2,
+LoRA, distillation, reward model, PPO, VLM, recommender)."""
+import numpy as np
+
+class Tensor:
+    def __init__(self, data, _children=(), _op="", requires_grad=True):
+        self.data = np.asarray(data, dtype=np.float64)
+        self.grad = None
+        self._backward = lambda: None
+        self._prev = set(_children)
+        self._op = _op
+
+    def backward(self):
+        topo, seen = [], set()
+        def build(t):
+            if id(t) not in seen:
+                seen.add(id(t))
+                for c in t._prev: build(c)
+                topo.append(t)
+        build(self)
+        self.grad = np.ones_like(self.data)
+        for v in reversed(topo):
+            v._backward()
+
+    def _all(self):
+        seen, out = set(), []
+        def walk(t):
+            if id(t) not in seen:
+                seen.add(id(t)); out.append(t)
+                for c in t._prev: walk(c)
+        walk(self); return out
+
+    def zero_grad(self):
+        for t in self._all(): t.grad = None
+
+    def __add__(self, o):
+        o = o if isinstance(o, Tensor) else Tensor(np.broadcast_to(o, self.data.shape))
+        out = Tensor(self.data + o.data, (self, o), "+")
+        def bw():
+            g = out.grad
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            if o.grad is None: o.grad = np.zeros_like(o.data)
+            self.grad += g.reshape(self.data.shape) if g.shape!=self.data.shape else g
+            o.grad += g.reshape(o.data.shape) if g.shape!=o.data.shape else g
+        out._backward = bw; return out
+
+    def __mul__(self, o):
+        o = o if isinstance(o, Tensor) else Tensor(np.broadcast_to(o, self.data.shape))
+        out = Tensor(self.data * o.data, (self, o), "*")
+        def bw():
+            g = out.grad
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            if o.grad is None: o.grad = np.zeros_like(o.data)
+            self.grad += (g * o.data).reshape(self.data.shape)
+            o.grad += (g * self.data).reshape(o.data.shape)
+        out._backward = bw; return out
+
+    def __neg__(self):
+        out = Tensor(-self.data, (self,), "neg")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            self.grad -= out.grad
+        out._backward = bw; return out
+
+    def __sub__(self, o): return self + (-o)
+    def __truediv__(self, o): return self * o**-1 if isinstance(o, Tensor) else self * (1.0/o)
+    def __pow__(self, e):
+        out = Tensor(self.data ** e, (self,), "pow")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            self.grad += out.grad * e * self.data**(e-1)
+        out._backward = bw; return out
+
+    def __matmul__(self, o):
+        out = Tensor(self.data @ o.data, (self, o), "matmul")
+        def bw():
+            g = out.grad
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            if o.grad is None: o.grad = np.zeros_like(o.data)
+            self.grad += g @ o.data.T
+            o.grad += self.data.T @ g
+        out._backward = bw; return out
+
+    def __getitem__(self, idx):
+        out = Tensor(self.data[idx], (self,), "getitem")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            np.add.at(self.grad, idx, out.grad)
+        out._backward = bw; return out
+
+    def T(self):
+        out = Tensor(self.data.T, (self,), "T")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            self.grad += out.grad.T
+        out._backward = bw; return out
+
+    def reshape(self, *shape):
+        out = Tensor(self.data.reshape(*shape), (self,), "reshape")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            self.grad += out.grad.reshape(self.data.shape)
+        out._backward = bw; return out
+
+    def sum(self, axis=None, keepdims=False):
+        out = Tensor(self.data.sum(axis=axis, keepdims=keepdims), (self,), "sum")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            self.grad += np.broadcast_to(out.grad, self.data.shape)
+        out._backward = bw; return out
+
+    def mean(self, axis=None, keepdims=False):
+        n = self.data.size if axis is None else self.data.shape[axis]
+        return self.sum(axis=axis, keepdims=keepdims) * (1.0/n)
+
+    def __repr__(self):
+        return f"Tensor(shape={self.data.shape}, op={self._op})"
+
+def tanh(t):
+    d = np.tanh(t.data); out = Tensor(d, (t,), "tanh")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        t.grad += out.grad * (1 - d*d)
+    out._backward = bw; return out
+
+def relu(t):
+    d = np.maximum(t.data, 0); out = Tensor(d, (t,), "relu")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        t.grad += out.grad * (t.data > 0)
+    out._backward = bw; return out
+
+def sigmoid(t):
+    d = 1/(1+np.exp(-t.data)); out = Tensor(d, (t,), "sigmoid")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        t.grad += out.grad * d * (1-d)
+    out._backward = bw; return out
+
+def softmax(t, axis=-1):
+    z = t.data - t.data.max(axis=axis, keepdims=True)
+    e = np.exp(z); s = e.sum(axis=axis, keepdims=True)
+    d = e/s; out = Tensor(d, (t,), "softmax")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        g = out.grad
+        t.grad += d * (g - (g*d).sum(axis=axis, keepdims=True))
+    out._backward = bw; return out
+
+def layernorm(t, gamma, beta, eps=1e-5):
+    mu = t.data.mean(axis=-1, keepdims=True)
+    var = ((t.data - mu)**2).mean(axis=-1, keepdims=True)
+    xh = (t.data - mu)/np.sqrt(var+eps)
+    out = Tensor(xh*gamma.data + beta.data, (t, gamma, beta), "ln")
+    def bw():
+        g = out.grad * gamma.data
+        n = t.data.shape[-1]
+        dx = (n*g - g.sum(-1,keepdims=True) - xh*(g*xh).sum(-1,keepdims=True)) / (n*np.sqrt(var+eps))
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        t.grad += dx
+        if gamma.grad is None: gamma.grad = np.zeros_like(gamma.data)
+        if beta.grad is None: beta.grad = np.zeros_like(beta.data)
+        axes = tuple(range(xh.ndim-1))
+        gamma.grad += (out.grad*xh).sum(axis=axes)
+        beta.grad += out.grad.sum(axis=axes)
+    out._backward = bw; return out
+
+def cross_entropy(logits, targets):
+    z = logits.data - logits.data.max(axis=1, keepdims=True)
+    logp = z - np.log(np.exp(z).sum(axis=1, keepdims=True))
+    loss_data = -logp[np.arange(len(targets)), targets].mean()
+    out = Tensor(loss_data, (logits,), "ce")
+    def bw():
+        p = np.exp(z); p /= p.sum(axis=1, keepdims=True)
+        p[np.arange(len(targets)), targets] -= 1
+        g = p / len(targets)
+        if logits.grad is None: logits.grad = np.zeros_like(logits.data)
+        logits.grad += g
+    out._backward = bw; return out
