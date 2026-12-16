@@ -3,6 +3,15 @@
 Real, tiny, testable. Powers several projects (transformer, GPT-2,
 LoRA, distillation, reward model, PPO, VLM, recommender)."""
 import numpy as np
+def _reduce_to(g, shape):
+    g = g.astype(np.float64)
+    while g.ndim > len(shape):
+        g = g.sum(axis=0)
+    for i in range(len(shape)):
+        if shape[i] == 1 and g.shape[i] > 1:
+            g = g.sum(axis=i, keepdims=True)
+    return g.reshape(shape)
+
 
 class Tensor:
     def __init__(self, data, _children=(), _op="", requires_grad=True):
