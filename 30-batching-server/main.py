@@ -29,7 +29,7 @@ class BatchedServer:
     def run(self, arrivals):
         for t in arrivals:
             self.arrival(t)
-        self.flush(arrivals[-1]+ self.flush)   # final flush
+        self.flush(arrivals[-1]+ self.flush_interval)   # final flush
         return self.results
 
 def main():
