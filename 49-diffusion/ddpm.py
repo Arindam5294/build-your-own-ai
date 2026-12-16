@@ -28,7 +28,7 @@ class DDPM(nn.Module):
         self.register_buffer("alphas", 1 - betas)
         arr = torch.ones(T + 1)
         arr[1:] = torch.cumprod(self.alphas, 0)
-        self.register_buffer("alpha_bar", arr)   # alpha_bar[t] = prod_{s<t} alpha_s
+        self.register_buffer("alpha_bar", arr)
         self.denoiser = Denoiser()
 
     def noise(self, x0, t):
@@ -45,6 +45,7 @@ class DDPM(nn.Module):
         return loss.item()
 
     def sample(self, n, device="cpu"):
+        # deterministic DDIM sampling
         x = torch.randn(n, 2, device=device)
         with torch.no_grad():
             for t in range(self.T - 1, -1, -1):
@@ -54,12 +55,8 @@ class DDPM(nn.Module):
                     x = x0h
                     break
                 a_t = self.alpha_bar[t]; a_prev = self.alpha_bar[t-1]
-                al_t = self.alphas[t]; be_t = self.betas[t]
-                coef0 = torch.sqrt(a_prev) * be_t / (1 - a_t)
-                coef1 = torch.sqrt(al_t) * (1 - a_prev) / (1 - a_t)
-                mu = coef0 * x0h + coef1 * x
-                var = (1 - a_prev) / (1 - a_t) * be_t
-                x = mu + torch.sqrt(var) * torch.randn_like(x)
+                eps = (x - torch.sqrt(a_t) * x0h) / torch.sqrt(1 - a_t + 1e-8)
+                x = torch.sqrt(a_prev) * x0h + torch.sqrt(1 - a_prev) * eps
         return x
 
 def make_blobs(n=600, seed=0):
@@ -69,7 +66,7 @@ def make_blobs(n=600, seed=0):
     pts = [centers[c] + torch.randn(per, 2)*0.6 for c in range(3)]
     return torch.cat(pts)
 
-def train_ddpm(data, epochs=150, batch=128, seed=0):
+def train_ddpm(data, epochs=180, batch=128, seed=0):
     torch.manual_seed(seed)
     d = DDPM()
     opt = torch.optim.Adam(d.parameters(), lr=1e-3)
