@@ -1,0 +1,9 @@
+numpy
+torch
+tiktoken
+pypdf
+pytesseract
+playwright
+streamlit
+requests
+pydantic
