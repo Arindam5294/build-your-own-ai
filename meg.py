@@ -136,7 +136,15 @@ class Tensor:
         out = Tensor(self.data.sum(axis=axis, keepdims=keepdims), (self,), "sum")
         def bw():
             if self.grad is None: self.grad = np.zeros_like(self.data)
-            self.grad += np.broadcast_to(out.grad, self.data.shape)
+            g = out.grad
+            if axis is None:
+                gg = np.full_like(self.data, g) if np.ndim(g)==0 else np.broadcast_to(g, self.data.shape)
+            else:
+                axes = axis if isinstance(axis,(tuple,list)) else (axis,)
+                for a in sorted(axes):
+                    g = np.expand_dims(g, a)
+                gg = np.broadcast_to(g, self.data.shape)
+            self.grad += gg
         out._backward = bw; return out
 
     def mean(self, axis=None, keepdims=False):
