@@ -207,3 +207,15 @@ def cross_entropy(logits, targets):
         if logits.grad is None: logits.grad = np.zeros_like(logits.data)
         logits.grad += g
     out._backward = bw; return out
+
+def gelu(t):
+    x = t.data
+    d = 0.5 * x * (1.0 + np.vectorize(__import__("math").erf)(x / np.sqrt(2.0)))
+    out = Tensor(d, (t,), "gelu")
+    def bw():
+        if t.grad is None: t.grad = np.zeros_like(t.data)
+        from math import erf, pi, sqrt, exp
+        x = t.data
+        g = 0.5*(1+erf(x/sqrt(2))) + x*exp(-x*x/2)/sqrt(2*pi)
+        t.grad += out.grad * g
+    out._backward = bw; return out
