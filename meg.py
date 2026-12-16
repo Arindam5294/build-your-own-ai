@@ -42,8 +42,8 @@ class Tensor:
             g = out.grad
             if self.grad is None: self.grad = np.zeros_like(self.data)
             if o.grad is None: o.grad = np.zeros_like(o.data)
-            self.grad += g.reshape(self.data.shape) if g.shape!=self.data.shape else g
-            o.grad += g.reshape(o.data.shape) if g.shape!=o.data.shape else g
+            self.grad += _reduce_to(g, self.data.shape)
+            o.grad += _reduce_to(g, o.data.shape)
         out._backward = bw; return out
 
     def __mul__(self, o):
@@ -53,8 +53,8 @@ class Tensor:
             g = out.grad
             if self.grad is None: self.grad = np.zeros_like(self.data)
             if o.grad is None: o.grad = np.zeros_like(o.data)
-            self.grad += (g * o.data).reshape(self.data.shape)
-            o.grad += (g * self.data).reshape(o.data.shape)
+            self.grad += _reduce_to(g * o.data, self.data.shape)
+            o.grad += _reduce_to(g * self.data, o.data.shape)
         out._backward = bw; return out
 
     def __neg__(self):
