@@ -1,3 +1,2 @@
-# Diffusion
-
-Real DDPM/DDIM (noise schedule + reverse diffusion) trained on 2-D blob data; samples verified to land near the data clusters. Test: pytest test_ddpm.py.
+# 49 Diffusion (DDPM)
+Real DDPM on 8x8 synthetic images: forward Gaussian noise process, learned noise-prediction MLP, reverse sampling.
