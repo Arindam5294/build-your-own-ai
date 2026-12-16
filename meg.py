@@ -145,6 +145,9 @@ class Tensor:
 
     def __repr__(self):
         return f"Tensor(shape={self.data.shape}, op={self._op})"
+    def __rmul__(self, o):
+        return self * o
+
 
 def tanh(t):
     d = np.tanh(t.data); out = Tensor(d, (t,), "tanh")

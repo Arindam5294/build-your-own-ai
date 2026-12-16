@@ -18,7 +18,7 @@ def main():
     params=[A,B,bias]
     def loss():
         W = Tensor(W0) + (A @ B)
-        h = relu(X @ W + bias)
+        h = relu(Tensor(X) @ W + bias)
         return ((h - Tensor(y))**2).mean()
     l0=loss().data
     for it in range(400):
