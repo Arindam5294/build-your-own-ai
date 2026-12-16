@@ -74,13 +74,25 @@ class Tensor:
         out._backward = bw; return out
 
     def __matmul__(self, o):
-        out = Tensor(self.data @ o.data, (self, o), "matmul")
+        A, B = self.data, o.data
+        out = Tensor(A @ B, (self, o), "matmul")
         def bw():
             g = out.grad
-            if self.grad is None: self.grad = np.zeros_like(self.data)
-            if o.grad is None: o.grad = np.zeros_like(o.data)
-            self.grad += g @ o.data.T
-            o.grad += self.data.T @ g
+            if self.grad is None: self.grad = np.zeros_like(A)
+            if o.grad is None: o.grad = np.zeros_like(B)
+            an, bn = A.ndim, B.ndim
+            if an <= 2 and bn <= 2:
+                dA = g @ B.T; dB = A.T @ g
+            elif an == 3 and bn == 2:
+                dA = g @ B.T
+                dB = np.einsum('bmk,bmn->kn', A, g)
+            elif an == 3 and bn == 3:
+                dA = np.einsum('bmn,bkn->bmk', g, B)
+                dB = np.einsum('bmn,bmk->bkn', g, A)
+            else:
+                raise NotImplementedError("matmul grad rank combo")
+            self.grad += dA.reshape(A.shape)
+            o.grad += dB.reshape(B.shape)
         out._backward = bw; return out
 
     def __getitem__(self, idx):
