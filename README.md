@@ -1,7 +1,6 @@
 # Build Your Own AI — Monorepo
 
-59 "build your own AI" projects, from @suraj_sharma14's masterlist.
-Each subfolder is a self-contained, runnable implementation.
+59 runnable "build your own AI" projects. Each subfolder is a self-contained, minimal-dependency implementation.
 
 ## Layout
 | # | Folder | Build |
@@ -73,5 +72,3 @@ python 02-bpe-tokenizer/bpe.py
 python 06-vector-database/vector_db.py
 python 09-ai-agent-framework/agent.py
 python 27-quantization/quantize.py
-```
-Heavy ML (04, 24, 25, 49, 50) need a GPU / long runs — see their READMEs.
