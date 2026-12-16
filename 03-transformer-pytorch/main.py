@@ -33,14 +33,14 @@ class CausalTransformer:
         self.mask_base = {}
 
     def forward(self, ids):
-        B, T = ids.shape; d, H = self.d, self.H
+        B, L = ids.shape; d, H = self.d, self.H
         x = self.emb[ids]
-        pos = Tensor(np.broadcast_to(self.pos.data[:T], (B,T,d)))
+        pos = Tensor(np.broadcast_to(self.pos.data[:L], (B,L,d)))
         h = x + pos
-        if T not in self.mask_base:
-            m = np.zeros((T,T)); m[np.triu_indices(T,1)] = -1e9
-            self.mask_base[T] = m
-        maskT = Tensor(np.broadcast_to(self.mask_base[T], (B*H,T,T)))
+        if L not in self.mask_base:
+            m = np.zeros((L,L)); m[np.triu_indices(L,1)] = -1e9
+            self.mask_base[L] = m
+        maskT = Tensor(np.broadcast_to(self.mask_base[L], (B*H,L,L)))
         for blk in self.blocks:
             Wq,bq,Wk,bk,Wv,bv,Wo,bo, ln1g,ln1b, Wf,bf,W2,b2, ln2g,ln2b = blk
             h1 = layernorm(h, ln1g, ln1b)
@@ -76,7 +76,7 @@ class CausalTransformer:
     def sample(self, text, stoi, vocab, prompt=None, n=40, temp=0.9, seed=3, T=20):
         rng = np.random.default_rng(seed)
         if prompt is None: prompt = text[:T]
-        ids = [stoi[c] for c in prompt[-T:]]
+        ids = [stoi[c] for c in prompt[-self.T:]]
         for _ in range(n):
             x = np.array([ids[-T:]], dtype=int)
             logits = self.forward(x).data[0,-1]

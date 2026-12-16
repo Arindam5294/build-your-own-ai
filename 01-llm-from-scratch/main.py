@@ -90,6 +90,8 @@ class CharMLP:
     def sample(self, prompt, n=60, temp=0.9, seed=3):
         rng = np.random.default_rng(seed)
         ids = list(self.encode(prompt))[-self.C:]
+        while len(ids) < self.C:
+            ids.insert(0, self.idx.get(' ', 0))
         out = list(ids)
         for _ in range(n):
             x = np.array([ids[-self.C:]], dtype=int)

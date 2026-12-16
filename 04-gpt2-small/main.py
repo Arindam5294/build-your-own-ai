@@ -33,12 +33,12 @@ class GPT2Small:
         self.mask_base={}
 
     def forward(self, ids):
-        B,T = ids.shape; d,H = self.d, self.H
-        x = self.wte[ids] + Tensor(np.broadcast_to(self.wpe.data[:T],(B,T,d)))
-        if T not in self.mask_base:
-            m=np.zeros((T,T)); m[np.triu_indices(T,1)] = -1e9
-            self.mask_base[T]=m
-        maskT = Tensor(np.broadcast_to(self.mask_base[T],(B*H,T,T)))
+        B,L = ids.shape; d,H = self.d, self.H
+        x = self.wte[ids] + Tensor(np.broadcast_to(self.wpe.data[:L],(B,L,d)))
+        if L not in self.mask_base:
+            m=np.zeros((L,L)); m[np.triu_indices(L,1)] = -1e9
+            self.mask_base[L]=m
+        maskT = Tensor(np.broadcast_to(self.mask_base[L],(B*H,L,L)))
         for blk in self.blocks:
             Wq,bq,Wk,bk,Wv,bv,Wo,bo,ln1g,ln1b,Wf,bf,W2,b2,ln2g,ln2b = blk
             h1 = layernorm(x, ln1g, ln1b)
@@ -72,7 +72,7 @@ class GPT2Small:
 
     def generate(self, text, stoi, vocab, prompt="to be", n=40, topk=5, seed=3, T=24):
         rng=np.random.default_rng(seed)
-        ids=[stoi[c] for c in prompt[-T:]]
+        ids=[stoi[c] for c in prompt[-self.T:]]
         for _ in range(n):
             logits=self.forward(np.array([ids[-T:]],dtype=int)).data[0,-1]
             k=min(topk,self.V); idx=np.argsort(logits)[-k:]
