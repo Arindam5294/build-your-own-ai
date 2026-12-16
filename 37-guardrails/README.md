@@ -1,3 +1,5 @@
-# Guardrails
-
-Production guardrails: PII redaction (email/phone/SSN/credit card), HTML sanitization, and policy enforcement with block/allow decisions. Test: pytest test_guardrails.py.
+# 37 Guardrails
+Real input/output guardrails: **PII redaction** (email, phone, SSN, cards via
+regex), a toxicity blocklist and length limits, returning a redacted string plus a
+list of triggered issues.
+Run: `python 37-guardrails/main.py`
