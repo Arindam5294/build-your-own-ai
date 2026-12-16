@@ -31,9 +31,9 @@ def _calc(expression):
         return v
     return expr_add()
 
-def _count_words(s): return len(re.findall(r"\b\w+\b", s))
+def _count_words(text): return len(re.findall(r"\b\w+\b", text))
 
-def _summarize(s): return s.strip().split()[0] if s.strip() else ""
+def _summarize(text): return text.strip().split()[0] if text.strip() else ""
 
 class Agent:
     def __init__(self):
