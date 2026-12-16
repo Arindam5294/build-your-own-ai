@@ -42,12 +42,12 @@ class GPT2Small:
         for blk in self.blocks:
             Wq,bq,Wk,bk,Wv,bv,Wo,bo,ln1g,ln1b,Wf,bf,W2,b2,ln2g,ln2b = blk
             h1 = layernorm(x, ln1g, ln1b)
-            q=(h1@Wq+bq).reshape(B,T,H,d//H).permute(0,2,1,3).reshape(B*H,T,d//H)
-            k=(h1@Wk+bk).reshape(B,T,H,d//H).permute(0,2,1,3).reshape(B*H,T,d//H)
-            v=(h1@Wv+bv).reshape(B,T,H,d//H).permute(0,2,1,3).reshape(B*H,T,d//H)
+            q=(h1@Wq+bq).reshape(B,L,H,d//H).permute(0,2,1,3).reshape(B*H,L,d//H)
+            k=(h1@Wk+bk).reshape(B,L,H,d//H).permute(0,2,1,3).reshape(B*H,L,d//H)
+            v=(h1@Wv+bv).reshape(B,L,H,d//H).permute(0,2,1,3).reshape(B*H,L,d//H)
             score=(q@k.permute(0,2,1))/np.sqrt(d//H)+maskT
             attn=softmax(score,-1)
-            ctx=(attn@v).reshape(B,H,T,d//H).permute(0,2,1,3).reshape(B,T,d)
+            ctx=(attn@v).reshape(B,H,L,d//H).permute(0,2,1,3).reshape(B,L,d)
             x = x + (ctx@Wo+bo)
             h2 = layernorm(x, ln2g, ln2b)
             x = x + (gelu(h2@Wf+bf) @ W2 + b2)
