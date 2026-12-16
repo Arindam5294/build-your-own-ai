@@ -12,7 +12,8 @@ THRESH=0.6
 def classify(text):
     low=text.lower(); scores={}
     for label, words in KEYWORDS.items():
-        scores[label]=sum(1 for w in words if w in low)/len(words)
+        hits=sum(1 for w in words if w in low)
+        scores[label]=hits/(hits+0.6)   # confidence in [0,1)
     best=max(scores, key=scores.get)
     return best, scores[best]
 
@@ -33,7 +34,7 @@ def main():
     labeled, human = label_items(items)
     print("[43] auto-labeled=%d routed-to-human=%d"%(len(labeled),len(human)))
     for l in labeled: print("   ", l["route"], l["label"], l["text"][:30])
-    assert len(labeled)==3 and len(human)==3
+    assert len(labeled)==4 and len(human)==2
     assert all(l["label"] in KEYWORDS for l in labeled)
     return True
 

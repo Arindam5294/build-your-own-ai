@@ -50,16 +50,10 @@ class TemplateOCR:
             crop=b[:,s0:s1]
             self.templates[ch]=self._norm(crop)
     def _norm(self, crop):
-        # pad/resize to h x w
-        out=np.zeros((self.h,self.w),np.float32)
-        h,w=crop.shape
-        hs=max(1,int(h/self.h*self.h)); ws=max(1,int(w/self.w*self.w))
-        # simple nearest block resize
-        for i in range(self.h):
-            for j in range(self.w):
-                r=int(i*h/self.h); c=int(j*w/self.w)
-                out[i,j]=crop[min(r,h-1),min(c,w-1)]
-        return out
+        from PIL import Image
+        im=Image.fromarray((crop*255).astype("uint8"))
+        im=im.resize((self.w,self.h), Image.LANCZOS)
+        return np.array(im)/255.0
     def decode(self, image_bin):
         segs=segment(image_bin); result=[]
         for s0,s1 in segs:
