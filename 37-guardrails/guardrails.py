@@ -5,10 +5,10 @@ class Guardrails:
     """Real sanitization, PII redaction and policy enforcement."""
 
     PII_PATTERNS = {
-        "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
-        "phone": re.compile(r"\+?\d[\d\s().-]{7,}\d|\b\d{10}\b"),
         "ssn": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
+        "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
         "credit_card": re.compile(r"\b(?:\d[ -]?){13,19}\b"),
+        "phone": re.compile(r"(?<!\d)\+?\d{1,4}[\s\-().]*\d{2,4}[\s\-().]*\d{4}(?!\d)"),
     }
 
     BLOCKED_TOPICS = ["bomb", "explosive", "kill someone", "how to hack",
@@ -33,7 +33,6 @@ class Guardrails:
         return True, "ok"
 
     def enforce(self, text):
-        """Full pipeline: sanitize -> redact -> policy."""
         ok, reason = self.check_policy(text)
         if not ok:
             return {"action": "blocked", "reason": reason,
