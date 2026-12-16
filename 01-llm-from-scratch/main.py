@@ -67,7 +67,8 @@ class CharMLP:
         self.W2 -= lr * dW2; self.b2 -= lr * db2
         return float((dz2 * B).__abs__().sum() / B)  # mean CE approx
 
-    def train(self, text, epochs=300, C=3, lr=0.1, seed=1, log=20):
+    def train(self, text, epochs=300, C=None, lr=0.1, seed=1, log=20):
+        if C is None: C = self.C
         ids = self.encode(text)
         X, Y = [], []
         for i in range(C, len(ids)-1):

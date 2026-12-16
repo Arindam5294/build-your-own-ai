@@ -78,7 +78,7 @@ class CausalTransformer:
         if prompt is None: prompt = text[:T]
         ids = [stoi[c] for c in prompt[-self.T:]]
         for _ in range(n):
-            x = np.array([ids[-T:]], dtype=int)
+            x = np.array([ids[-self.T:]], dtype=int)
             logits = self.forward(x).data[0,-1]
             p = np.exp((logits-logits.max())/temp); p/=p.sum()
             ids.append(int(rng.choice(self.V, p=p)))

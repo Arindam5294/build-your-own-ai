@@ -74,7 +74,7 @@ class GPT2Small:
         rng=np.random.default_rng(seed)
         ids=[stoi[c] for c in prompt[-self.T:]]
         for _ in range(n):
-            logits=self.forward(np.array([ids[-T:]],dtype=int)).data[0,-1]
+            logits=self.forward(np.array([ids[-self.T:]],dtype=int)).data[0,-1]
             k=min(topk,self.V); idx=np.argsort(logits)[-k:]
             p=np.exp(logits[idx]-logits[idx].max()); p/=p.sum()
             ids.append(int(idx[rng.choice(k,p=p)]))
