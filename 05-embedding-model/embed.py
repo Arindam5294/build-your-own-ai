@@ -7,7 +7,8 @@ class EmbeddingModel(nn.Module):
         self.head = nn.Linear(dim, vocab)
         self.dim = dim
     def forward(self, idx):
-        return self.head(self.emb(idx).mean(dim=1))  # (B, vocab)
+        # idx: (B, ctx) -> mean pool -> (B, dim) -> head -> (B, vocab)
+        return self.head(self.emb(idx).mean(dim=1))
 
 def train_cbow(corpus, vocab, dim=16, epochs=30):
     torch.manual_seed(1)
@@ -21,7 +22,7 @@ def train_cbow(corpus, vocab, dim=16, epochs=30):
         for ctx in range(2, len(ids)-2):
             ctx_ids = ids[ctx-2:ctx] + ids[ctx+1:ctx+3]
             target = ids[ctx]
-            logits = model(torch.tensor(ctx_ids)).unsqueeze(0)
+            logits = model(torch.tensor([ctx_ids]))  # batch dim
             loss = lossf(logits, torch.tensor([target]))
             opt.zero_grad(); loss.backward(); opt.step()
             total += loss.item()

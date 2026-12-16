@@ -8,6 +8,7 @@ class KVCache:
         self.k.append(new_k); self.v.append(new_v)
         if len(self.k) == 1:
             return new_k, new_v
+        # concat on seq axis (axis=1 for (batch, seq, dim))
         return np.concatenate(self.k, axis=1), np.concatenate(self.v, axis=1)
     def clear(self):
         self.k = []; self.v = []
@@ -24,7 +25,8 @@ def generate(model, prompt, n_tokens=5, cache=None):
 
 class MockModel:
     def compute_kv(self, x):
-        return x, x
+        # return (1, 1, d) shaped
+        return x.reshape(1, 1, -1), x.reshape(1, 1, -1)
     def decode(self, k, v, x):
         return np.linspace(0, 1, 10).reshape(1, 10)
 
