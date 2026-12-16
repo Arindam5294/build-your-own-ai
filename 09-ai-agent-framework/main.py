@@ -50,7 +50,7 @@ class Agent:
         # rule-based planner
         plan=[]
         if "calculate" in task.lower() or "solve" in task.lower():
-            m=re.search(r"[\d+\-*/(). ]+", task)
+            m=re.search(r"[0-9+\-*/().]+", task)
             if m: plan.append(("calc", {"expression": m.group(0).strip()}))
         if "word" in task.lower() or "count" in task.lower():
             m=re.search(r"'([^']+)'|\"([^\"]+)\"", task)
