@@ -22,7 +22,7 @@ def build_index(docs, vocab, E):
         idx.append((tag,sents,vecs))
     return idx
 
-def retrieve(query, idx, k=2):
+def retrieve(query, idx, vocab, E, k=2):
     q=embed_doc(vocab,E,query)
     scored=[]
     for tag,sents,vecs in idx:
@@ -31,8 +31,8 @@ def retrieve(query, idx, k=2):
     scored.sort(reverse=True)
     return scored[:k]
 
-def answer(query, idx):
-    hits=retrieve(query, idx, k=2)
+def answer(query, idx, vocab, E):
+    hits=retrieve(query, idx, vocab, E, k=2)
     if not hits: return "no evidence found", []
     # synthesize: take best evidence sentence(s)
     best = hits[0][2]
@@ -42,11 +42,11 @@ def main():
     text = " ".join(t for _,t in DOCS)
     vocab,E = train_skipgram([t for _,t in DOCS], dim=24, epochs=120)
     idx=build_index(DOCS, vocab, E)
-    ans, tags = answer("how does inflation affect the economy", idx)
+    ans, tags = answer("how does inflation affect the economy", idx, vocab, E)
     print("[07] answer ->", ans)
     print("  evidence tags:", tags)
     assert "inflation" in ans.lower() or "interest" in ans.lower() or "purchasing" in ans.lower()
-    ans2,_ = answer("what is retrieval augmented generation", idx)
+    ans2,_ = answer("what is retrieval augmented generation", idx, vocab, E)
     assert "retrieval" in ans2.lower() or "retriever" in ans2.lower() or "generator" in ans2.lower()
     return True
 
