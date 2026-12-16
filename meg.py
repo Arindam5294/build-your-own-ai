@@ -97,6 +97,13 @@ class Tensor:
             self.grad += out.grad.T
         out._backward = bw; return out
 
+    def permute(self, *axes):
+        out = Tensor(self.data.transpose(*axes), (self,), "permute")
+        def bw():
+            if self.grad is None: self.grad = np.zeros_like(self.data)
+            self.grad += out.grad.transpose(np.argsort(axes))
+        out._backward = bw; return out
+
     def reshape(self, *shape):
         out = Tensor(self.data.reshape(*shape), (self,), "reshape")
         def bw():
