@@ -1,3 +1,5 @@
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
 import torch
 from ddpm import make_blobs, train_ddpm, DDPM, T
 

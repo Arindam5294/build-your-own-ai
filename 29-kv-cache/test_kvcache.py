@@ -1,3 +1,5 @@
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
 import torch
 from kvcache import MiniTransformer, generate_without_cache, generate_with_cache
 
